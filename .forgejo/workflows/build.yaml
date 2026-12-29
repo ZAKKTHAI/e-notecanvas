@@ -5,13 +5,13 @@ on:
   push:
     branches:
       - main
-      - master
     tags:
       - 'v*'
   workflow_dispatch:
 
 jobs:
-  build:
+  quality:
+    name: Code Quality
     runs-on: native-rust
 
     steps:
@@ -25,21 +25,82 @@ jobs:
           set -euo pipefail
           rustc --version
           cargo --version
+          rustfmt --version
+          cargo clippy --version
+
+      - name: Check formatting
+        run: |
+          set -euo pipefail
+          cd e-notecanvas
+          cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: |
+          set -euo pipefail
+          cd e-notecanvas
+          cargo clippy --all-targets --all-features --locked -- -D warnings
+
+      - name: Run tests
+        run: |
+          set -euo pipefail
+          cd e-notecanvas
+          cargo test --all-features --locked
+
+  build:
+    name: Build Arch Package
+    runs-on: native-rust
+    needs: quality
+
+    steps:
+      # ソースコード取得
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: e-notecanvas
+
+      # ビルド環境確認
+      - name: Check environment
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
           makepkg --version
-          pacman --version
+          repo-add --version
 
-      - name: Build application
+      # Cargo.tomlから情報を取得
+      - name: Read Cargo metadata
+        id: metadata
         run: |
           set -euo pipefail
           cd e-notecanvas
-          cargo build --release
 
+          PKGVER=$(python3 -c '
+          import tomllib
+          with open("Cargo.toml", "rb") as f:
+              print(tomllib.load(f)["package"]["version"])
+          ')
+
+          PKGNAME=$(python3 -c '
+          import tomllib
+          with open("Cargo.toml", "rb") as f:
+              print(tomllib.load(f)["package"]["name"])
+          ')
+
+          echo "pkgver=$PKGVER" >> "$GITHUB_OUTPUT"
+          echo "pkgname=$PKGNAME" >> "$GITHUB_OUTPUT"
+
+          echo "Package version: $PKGVER"
+          echo "Cargo package name: $PKGNAME"
+
+      # PKGBUILD生成
       - name: Generate PKGBUILD
+        env:
+          PKGVER: ${{ steps.metadata.outputs.pkgver }}
+          CARGO_NAME: ${{ steps.metadata.outputs.pkgname }}
         run: |
           set -euo pipefail
-          cd e-notecanvas
 
-          PKGVER=$(grep '^version' Cargo.toml | head -n1 | cut -d '"' -f2)
+          SOURCE_DIR="$(pwd -P)/e-notecanvas"
 
           cat > PKGBUILD <<EOF
           pkgname=e-notecanvas
@@ -53,25 +114,41 @@ jobs:
           source=()
           sha256sums=()
 
+          _srcroot='${SOURCE_DIR}'
+          _binary='${CARGO_NAME}'
+
+          build() {
+              cd "\$_srcroot"
+              cargo build --release --locked
+          }
+
           package() {
-              install -Dm755 "\$srcdir/e-notecanvas/target/release/e-notecanvas" \
+              cd "\$_srcroot"
+              install -Dm755 "target/release/\$_binary" \
                   "\$pkgdir/usr/bin/e-notecanvas"
           }
           EOF
 
-      - name: Build Arch package
+          cat PKGBUILD
+
+      # Archパッケージ生成
+      - name: Build package
         run: |
           set -euo pipefail
-          cd e-notecanvas
+
+          echo "=== Build location ==="
+          pwd -P
+          grep '_srcroot=' PKGBUILD
+
           makepkg --cleanbuild --nodeps --noconfirm
 
+      # 生成物確認
       - name: Check package
         id: package
         run: |
           set -euo pipefail
-          cd e-notecanvas
-
           shopt -s nullglob
+
           packages=(*.pkg.tar.zst)
 
           if [ "${#packages[@]}" -ne 1 ]; then
@@ -80,24 +157,30 @@ jobs:
           fi
 
           PACKAGE="${packages[0]}"
+
           echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
 
           pacman -Qp "$PACKAGE"
           ls -lh "$PACKAGE"
 
+      # Forgejo Artifact保存
       - name: Upload package artifact
         uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: e-notecanvas-arch-package
-          path: "e-notecanvas/*.pkg.tar.zst"
+          path: "*.pkg.tar.zst"
           if-no-files-found: error
 
+      # ローカルPacmanリポジトリへ登録
       - name: Deploy to local Pacman repository
         env:
           PACKAGE: ${{ steps.package.outputs.package }}
         run: |
           set -euo pipefail
+
           echo "Deploying: $PACKAGE"
-          sudo -n /usr/local/sbin/deploy-pacman-package "$PWD/e-notecanvas/$PACKAGE"
+
+          sudo -n /usr/local/sbin/deploy-pacman-package "$PWD/$PACKAGE"
+
           echo "Pacman repository deployment completed."
 
