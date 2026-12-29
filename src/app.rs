@@ -13,10 +13,8 @@ pub struct ENoteCanvas {
 }
 
 pub fn setup_japanese_font(ctx: &egui::Context) {
-    let font_data = std::fs::read(
-        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"
-    )
-    .expect("Failed to load Japanese font");
+    let font_data = std::fs::read("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc")
+        .expect("Failed to load Japanese font");
 
     let mut fonts = egui::FontDefinitions::default();
 
@@ -39,8 +37,6 @@ pub fn setup_japanese_font(ctx: &egui::Context) {
 
     ctx.set_fonts(fonts);
 }
-
-
 
 impl ENoteCanvas {
     pub fn new() -> Self {
@@ -133,7 +129,9 @@ impl eframe::App for ENoteCanvas {
                     self.changed();
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(&self.save_status).color(Color32::from_rgb(105, 135, 120)));
+                    ui.label(
+                        RichText::new(&self.save_status).color(Color32::from_rgb(105, 135, 120)),
+                    );
                 });
             });
         });
@@ -143,7 +141,12 @@ impl eframe::App for ENoteCanvas {
             .resizable(true)
             .show(ctx, |ui| {
                 ui.add_space(12.0);
-                ui.label(RichText::new("WORKSPACE").small().strong().color(Color32::GRAY));
+                ui.label(
+                    RichText::new("WORKSPACE")
+                        .small()
+                        .strong()
+                        .color(Color32::GRAY),
+                );
                 ui.add_space(8.0);
                 ui.selectable_label(true, "▤  マイノート");
                 ui.add_space(24.0);
@@ -175,107 +178,136 @@ impl eframe::App for ENoteCanvas {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(Color32::from_rgb(235, 237, 240)))
             .show(ctx, |ui| {
-                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                    ui.add_space(26.0);
-                    ui.horizontal(|ui| {
-                        ui.add_space(35.0);
-                        egui::Frame::new()
-                            .fill(Color32::from_rgb(255, 254, 249))
-                            .stroke(Stroke::new(1.0, Color32::from_rgb(225, 225, 220)))
-                            .inner_margin(egui::Margin::same(48))
-                            .show(ui, |ui| {
-                                ui.set_min_width(500.0);
-                                ui.set_min_height(760.0);
+                egui::ScrollArea::both()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.add_space(26.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(35.0);
+                            egui::Frame::new()
+                                .fill(Color32::from_rgb(255, 254, 249))
+                                .stroke(Stroke::new(1.0, Color32::from_rgb(225, 225, 220)))
+                                .inner_margin(egui::Margin::same(48))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(500.0);
+                                    ui.set_min_height(760.0);
 
-                                let page_rect = ui.min_rect();
-                                Self::draw_dot_grid(ui, page_rect);
+                                    let page_rect = ui.min_rect();
+                                    Self::draw_dot_grid(ui, page_rect);
 
-                                ui.label(
-                                    RichText::new("MY NOTEBOOK  /  PAGE 01")
-                                        .size(9.0)
-                                        .color(Color32::from_rgb(155, 160, 162)),
-                                );
-                                ui.add_space(25.0);
+                                    ui.label(
+                                        RichText::new("MY NOTEBOOK  /  PAGE 01")
+                                            .size(9.0)
+                                            .color(Color32::from_rgb(155, 160, 162)),
+                                    );
+                                    ui.add_space(25.0);
 
-                                let mut remove_index = None;
-                                let mut any_changed = false;
+                                    let mut remove_index = None;
+                                    let mut any_changed = false;
 
-                                for (index, block) in self.document.blocks.iter_mut().enumerate() {
-    let block_id = block.id().to_owned();
+                                    for (index, block) in
+                                        self.document.blocks.iter_mut().enumerate()
+                                    {
+                                        let block_id = block.id().to_owned();
 
-    ui.push_id(block_id, |ui| { 
-                                        ui.horizontal(|ui| {
-                                            let kind = match block {
-                                                Block::Text { .. } => "TEXT",
-                                                Block::Math { .. } => "LATEX",
-                                            };
-                                            ui.label(RichText::new(format!("{kind} · {:02}", index + 1))
-                                                .size(9.0)
-                                                .color(Color32::GRAY));
-                                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                                if ui.small_button("×").clicked() {
-                                                    remove_index = Some(index);
-                                                }
-                                            });
-                                        });
-
-                                        match block {
-                                            Block::Text { content, .. } => {
-                                                let response = ui.add(
-                                                    egui::TextEdit::multiline(content)
-                                                        .desired_width(f32::INFINITY)
-                                                        .desired_rows(3)
-                                                        .font(FontId::proportional(15.0))
-                                                        .hint_text("テキストを入力..."),
+                                        ui.push_id(block_id, |ui| {
+                                            ui.horizontal(|ui| {
+                                                let kind = match block {
+                                                    Block::Text { .. } => "TEXT",
+                                                    Block::Math { .. } => "LATEX",
+                                                };
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{kind} · {:02}",
+                                                        index + 1
+                                                    ))
+                                                    .size(9.0)
+                                                    .color(Color32::GRAY),
                                                 );
-                                                any_changed |= response.changed();
+                                                ui.with_layout(
+                                                    Layout::right_to_left(Align::Center),
+                                                    |ui| {
+                                                        if ui.small_button("×").clicked() {
+                                                            remove_index = Some(index);
+                                                        }
+                                                    },
+                                                );
+                                            });
+
+                                            match block {
+                                                Block::Text { content, .. } => {
+                                                    let response = ui.add(
+                                                        egui::TextEdit::multiline(content)
+                                                            .desired_width(f32::INFINITY)
+                                                            .desired_rows(3)
+                                                            .font(FontId::proportional(15.0))
+                                                            .hint_text("テキストを入力..."),
+                                                    );
+                                                    any_changed |= response.changed();
+                                                }
+                                                Block::Math { latex, .. } => {
+                                                    egui::Frame::new()
+                                                        .fill(Color32::from_rgb(248, 248, 246))
+                                                        .stroke(Stroke::new(
+                                                            1.0,
+                                                            Color32::from_rgb(226, 229, 231),
+                                                        ))
+                                                        .inner_margin(10.0)
+                                                        .show(ui, |ui| {
+                                                            ui.label(
+                                                                RichText::new("LaTeX SOURCE")
+                                                                    .size(8.0)
+                                                                    .color(Color32::GRAY),
+                                                            );
+                                                            let response = ui.add(
+                                                                egui::TextEdit::multiline(latex)
+                                                                    .desired_width(f32::INFINITY)
+                                                                    .desired_rows(2)
+                                                                    .font(FontId::monospace(13.0))
+                                                                    .hint_text(r"\frac{a}{b}"),
+                                                            );
+                                                            any_changed |= response.changed();
+                                                            ui.add_space(5.0);
+                                                            ui.label(
+                                                                RichText::new("PREVIEW (MVP)")
+                                                                    .size(8.0)
+                                                                    .color(Color32::GRAY),
+                                                            );
+                                                            ui.label(
+                                                                RichText::new(latex.as_str())
+                                                                    .font(FontId::monospace(14.0))
+                                                                    .color(Color32::from_rgb(
+                                                                        45, 60, 75,
+                                                                    )),
+                                                            );
+                                                        });
+                                                }
                                             }
-                                            Block::Math { latex, .. } => {
-                                                egui::Frame::new()
-                                                    .fill(Color32::from_rgb(248, 248, 246))
-                                                    .stroke(Stroke::new(1.0, Color32::from_rgb(226, 229, 231)))
-                                                    .inner_margin(10.0)
-                                                    .show(ui, |ui| {
-                                                        ui.label(RichText::new("LaTeX SOURCE").size(8.0).color(Color32::GRAY));
-                                                        let response = ui.add(
-                                                            egui::TextEdit::multiline(latex)
-                                                                .desired_width(f32::INFINITY)
-                                                                .desired_rows(2)
-                                                                .font(FontId::monospace(13.0))
-                                                                .hint_text(r"\frac{a}{b}"),
-                                                        );
-                                                        any_changed |= response.changed();
-                                                        ui.add_space(5.0);
-                                                        ui.label(RichText::new("PREVIEW (MVP)").size(8.0).color(Color32::GRAY));
-                                                        ui.label(RichText::new(latex.as_str())
-                                                            .font(FontId::monospace(14.0))
-                                                            .color(Color32::from_rgb(45, 60, 75)));
-                                                    });
-                                            }
-                                        }
+                                        });
+                                        ui.add_space(12.0);
+                                    }
+
+                                    if let Some(index) = remove_index {
+                                        self.document.blocks.remove(index);
+                                        any_changed = true;
+                                    }
+
+                                    if any_changed {
+                                        self.changed();
+                                    }
+
+                                    if ui.link("＋ ここにテキストを追加").clicked() {
+                                        self.add_text();
+                                    }
+                                    ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+                                        ui.label(
+                                            RichText::new("1").size(10.0).color(Color32::GRAY),
+                                        );
                                     });
-                                    ui.add_space(12.0);
-                                }
-
-                                if let Some(index) = remove_index {
-                                    self.document.blocks.remove(index);
-                                    any_changed = true;
-                                }
-
-                                if any_changed {
-                                    self.changed();
-                                }
-
-                                if ui.link("＋ ここにテキストを追加").clicked() {
-                                    self.add_text();
-                                }
-                                ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                                    ui.label(RichText::new("1").size(10.0).color(Color32::GRAY));
                                 });
-                            });
+                        });
+                        ui.add_space(30.0);
                     });
-                    ui.add_space(30.0);
-                });
             });
     }
 }

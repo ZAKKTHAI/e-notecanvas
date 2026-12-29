@@ -4,7 +4,6 @@ mod storage;
 
 use app::{setup_japanese_font, ENoteCanvas};
 
-
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -20,6 +19,6 @@ fn main() -> eframe::Result<()> {
         Box::new(|cc| {
             setup_japanese_font(&cc.egui_ctx);
             Ok(Box::new(ENoteCanvas::new()))
-        })
+        }),
     )
 }
