@@ -1,0 +1,58 @@
+
+name: Build Arch Linux Package
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'PKGBUILD'
+      - '.SRCINFO'
+      - 'src/**'
+      - 'assets/**'
+      - '.forgejo/workflows/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: archlinux
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo pacman -Sy --noconfirm
+          sudo pacman -S --needed --noconfirm \
+            base-devel \
+            git \
+            namcap
+
+      - name: Build package
+        run: |
+          makepkg --syncdeps --cleanbuild --noconfirm
+
+      - name: Check package
+        run: |
+          namcap ./*.pkg.tar.zst
+
+      - name: Deploy package
+        run: |
+          PACKAGE=$(find . -maxdepth 1 -name '*.pkg.tar.zst' -print -quit)
+
+          if [ -z "$PACKAGE" ]; then
+            echo "Package not found"
+            exit 1
+          fi
+
+          scp "$PACKAGE" \
+            repo-user@100.118.98.64:/srv/http/pacman-repo/custom/x86_64/
+
+      - name: Update repository database
+        run: |
+          ssh repo-user@100.118.98.64 '
+            cd /srv/http/pacman-repo/custom/x86_64 &&
+            repo-add custom.db.tar.gz *.pkg.tar.zst
+          '
+
