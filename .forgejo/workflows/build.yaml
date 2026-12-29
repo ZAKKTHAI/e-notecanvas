@@ -1,58 +1,103 @@
 
-name: Build Arch Linux Package
+name: Build e-notecanvas Arch Package
 
 on:
   push:
     branches:
       - main
-    paths:
-      - 'PKGBUILD'
-      - '.SRCINFO'
-      - 'src/**'
-      - 'assets/**'
-      - '.forgejo/workflows/**'
+      - master
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: archlinux
+    runs-on: native-rust
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          path: e-notecanvas
 
-      - name: Install dependencies
+      - name: Check environment
         run: |
-          sudo pacman -Sy --noconfirm
-          sudo pacman -S --needed --noconfirm \
-            base-devel \
-            git \
-            namcap
+          set -euo pipefail
+          rustc --version
+          cargo --version
+          makepkg --version
+          pacman --version
 
-      - name: Build package
+      - name: Build application
         run: |
-          makepkg --syncdeps --cleanbuild --noconfirm
+          set -euo pipefail
+          cd e-notecanvas
+          cargo build --release
+
+      - name: Generate PKGBUILD
+        run: |
+          set -euo pipefail
+          cd e-notecanvas
+
+          PKGVER=$(grep '^version' Cargo.toml | head -n1 | cut -d '"' -f2)
+
+          cat > PKGBUILD <<EOF
+          pkgname=e-notecanvas
+          pkgver=${PKGVER}
+          pkgrel=1
+          pkgdesc="Rust-based note application"
+          arch=('x86_64')
+          license=('MIT')
+          depends=('gcc-libs' 'fontconfig')
+          makedepends=('rust')
+          source=()
+          sha256sums=()
+
+          package() {
+              install -Dm755 "\$srcdir/e-notecanvas/target/release/e-notecanvas" \
+                  "\$pkgdir/usr/bin/e-notecanvas"
+          }
+          EOF
+
+      - name: Build Arch package
+        run: |
+          set -euo pipefail
+          cd e-notecanvas
+          makepkg --cleanbuild --nodeps --noconfirm
 
       - name: Check package
+        id: package
         run: |
-          namcap ./*.pkg.tar.zst
+          set -euo pipefail
+          cd e-notecanvas
 
-      - name: Deploy package
-        run: |
-          PACKAGE=$(find . -maxdepth 1 -name '*.pkg.tar.zst' -print -quit)
+          shopt -s nullglob
+          packages=(*.pkg.tar.zst)
 
-          if [ -z "$PACKAGE" ]; then
-            echo "Package not found"
-            exit 1
+          if [ "${#packages[@]}" -ne 1 ]; then
+              echo "Expected exactly one package"
+              exit 1
           fi
 
-          scp "$PACKAGE" \
-            repo-user@100.118.98.64:/srv/http/pacman-repo/custom/x86_64/
+          PACKAGE="${packages[0]}"
+          echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
 
-      - name: Update repository database
+          pacman -Qp "$PACKAGE"
+          ls -lh "$PACKAGE"
+
+      - name: Upload package artifact
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: e-notecanvas-arch-package
+          path: "e-notecanvas/*.pkg.tar.zst"
+          if-no-files-found: error
+
+      - name: Deploy to local Pacman repository
+        env:
+          PACKAGE: ${{ steps.package.outputs.package }}
         run: |
-          ssh repo-user@100.118.98.64 '
-            cd /srv/http/pacman-repo/custom/x86_64 &&
-            repo-add custom.db.tar.gz *.pkg.tar.zst
-          '
+          set -euo pipefail
+          echo "Deploying: $PACKAGE"
+          sudo -n /usr/local/sbin/deploy-pacman-package "$PWD/e-notecanvas/$PACKAGE"
+          echo "Pacman repository deployment completed."
 
