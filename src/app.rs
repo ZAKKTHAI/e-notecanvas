@@ -148,11 +148,11 @@ impl eframe::App for ENoteCanvas {
                         .color(Color32::GRAY),
                 );
                 ui.add_space(8.0);
-                ui.selectable_label(true, "▤  マイノート");
+                let _ = ui.selectable_label(true, "▤  マイノート");
                 ui.add_space(24.0);
                 ui.label(RichText::new("PAGES").small().strong().color(Color32::GRAY));
                 ui.add_space(8.0);
-                ui.selectable_label(true, "01  無題のページ");
+                let _ = ui.selectable_label(true, "01  無題のページ");
                 ui.add_space(12.0);
                 ui.separator();
                 ui.label(RichText::new("MVP: 単一ページ").small().weak());
@@ -186,7 +186,7 @@ impl eframe::App for ENoteCanvas {
                             ui.add_space(35.0);
                             egui::Frame::new()
                                 .fill(Color32::from_rgb(255, 254, 249))
-                                .stroke(Stroke::new(1.0, Color32::from_rgb(225, 225, 220)))
+                                .stroke(Stroke::new(1.0_f32, Color32::from_rgb(225, 225, 220)))
                                 .inner_margin(egui::Margin::same(48))
                                 .show(ui, |ui| {
                                     ui.set_min_width(500.0);
@@ -249,7 +249,7 @@ impl eframe::App for ENoteCanvas {
                                                     egui::Frame::new()
                                                         .fill(Color32::from_rgb(248, 248, 246))
                                                         .stroke(Stroke::new(
-                                                            1.0,
+                                                            1.0_f32,
                                                             Color32::from_rgb(226, 229, 231),
                                                         ))
                                                         .inner_margin(10.0)
