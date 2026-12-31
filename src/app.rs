@@ -159,8 +159,7 @@ impl eframe::App for EEquation {
                         let original = texture.size_vec2();
                         let scale = (available.x / original.x)
                             .min(available.y / original.y)
-                            .min(1.0)
-                            .max(0.05);
+                            .clamp(0.05, 1.0);
                         let display_size = original * scale;
 
                         ui.vertical_centered(|ui| {

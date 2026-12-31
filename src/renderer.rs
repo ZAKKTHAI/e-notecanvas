@@ -11,7 +11,6 @@ pub struct RenderedEquation {
 pub fn render_latex(source: &str) -> Result<RenderedEquation, String> {
     let dir = tempfile::tempdir().map_err(|e| format!("一時ディレクトリを作成できません: {e}"))?;
     let tex_path = dir.path().join("equation.tex");
-    let dvi_path = dir.path().join("equation.dvi");
     let svg_path = dir.path().join("equation.svg");
 
     let document = format!(
