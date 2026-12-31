@@ -1,5 +1,4 @@
-
-name: Build e-notecanvas Arch Package
+name: Build rslatexprinter Arch Package
 
 on:
   push:
@@ -18,7 +17,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          path: e-notecanvas
+          path: rslatexprinter
 
       - name: Check environment
         run: |
@@ -31,19 +30,19 @@ jobs:
       - name: Check formatting
         run: |
           set -euo pipefail
-          cd e-notecanvas
+          cd rslatexprinter
           cargo fmt --all -- --check
 
       - name: Run Clippy
         run: |
           set -euo pipefail
-          cd e-notecanvas
+          cd rslatexprinter
           cargo clippy --all-targets --all-features --locked -- -D warnings
 
       - name: Run tests
         run: |
           set -euo pipefail
-          cd e-notecanvas
+          cd rslatexprinter
           cargo test --all-features --locked
 
   build:
@@ -52,13 +51,11 @@ jobs:
     needs: quality
 
     steps:
-      # ソースコード取得
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          path: e-notecanvas
+          path: rslatexprinter
 
-      # ビルド環境確認
       - name: Check environment
         run: |
           set -euo pipefail
@@ -67,12 +64,11 @@ jobs:
           makepkg --version
           repo-add --version
 
-      # Cargo.tomlから情報を取得
       - name: Read Cargo metadata
         id: metadata
         run: |
           set -euo pipefail
-          cd e-notecanvas
+          cd rslatexprinter
 
           PKGVER=$(python3 -c '
           import tomllib
@@ -92,7 +88,6 @@ jobs:
           echo "Package version: $PKGVER"
           echo "Cargo package name: $PKGNAME"
 
-      # PKGBUILD生成
       - name: Generate PKGBUILD
         env:
           PKGVER: ${{ steps.metadata.outputs.pkgver }}
@@ -100,16 +95,23 @@ jobs:
         run: |
           set -euo pipefail
 
-          SOURCE_DIR="$(pwd -P)/e-notecanvas"
+          SOURCE_DIR="$(pwd -P)/rslatexprinter"
 
           cat > PKGBUILD <<EOF
-          pkgname=e-notecanvas
+          pkgname=rslatexprinter
           pkgver=${PKGVER}
           pkgrel=1
-          pkgdesc="Rust-based note application"
+          pkgdesc="Rust-based LaTeX equation renderer"
           arch=('x86_64')
           license=('MIT')
-          depends=('gcc-libs' 'fontconfig')
+          depends=(
+              'gcc-libs'
+              'fontconfig'
+              'texlive-basic'
+              'texlive-latexextra'
+              'texlive-science'
+              'dvisvgm'
+          )
           makedepends=('rust')
           source=()
           sha256sums=()
@@ -125,24 +127,17 @@ jobs:
           package() {
               cd "\$_srcroot"
               install -Dm755 "target/release/\$_binary" \
-                  "\$pkgdir/usr/bin/e-notecanvas"
+                  "\$pkgdir/usr/bin/rslatexprinter"
           }
           EOF
 
           cat PKGBUILD
 
-      # Archパッケージ生成
       - name: Build package
         run: |
           set -euo pipefail
-
-          echo "=== Build location ==="
-          pwd -P
-          grep '_srcroot=' PKGBUILD
-
           makepkg --cleanbuild --nodeps --noconfirm
 
-      # 生成物確認
       - name: Check package
         id: package
         run: |
@@ -157,21 +152,18 @@ jobs:
           fi
 
           PACKAGE="${packages[0]}"
-
           echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
 
           pacman -Qp "$PACKAGE"
           ls -lh "$PACKAGE"
 
-      # Forgejo Artifact保存
       - name: Upload package artifact
         uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
-          name: e-notecanvas-arch-package
+          name: rslatexprinter-arch-package
           path: "*.pkg.tar.zst"
           if-no-files-found: error
 
-      # ローカルPacmanリポジトリへ登録
       - name: Deploy to local Pacman repository
         env:
           PACKAGE: ${{ steps.package.outputs.package }}
@@ -179,8 +171,5 @@ jobs:
           set -euo pipefail
 
           echo "Deploying: $PACKAGE"
-
           sudo -n /usr/local/sbin/deploy-pacman-package "$PWD/$PACKAGE"
-
           echo "Pacman repository deployment completed."
-
